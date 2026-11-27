@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>simple spritestack editor</title>
+    <style>
+        body {
+            background-color: rgb(27, 27, 27);
+            color: rgb(200, 200, 200)
+        }
+        #menu {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            align-items: center;
+            width: 100%;
+            padding: 10px;
+        }
+
+        #left {
+            text-align: left;
+            width: 20%;
+        }
+
+        #center {
+            text-align: center;
+            width: 60%;
+        }
+
+        #right {
+            text-align: right;
+            width: 20%
+        }
+
+        #pixelart {
+            width: 50vw;
+            height: 50vw;
+        }
+
+        #spritestack {
+            width: 128px;
+            height: 128px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="menu">
+        <div id="left">
+            <div id="colours">
+                <input type="button" value="#000000" onmousedown="changeColour('#000000')">
+                <input type="button" value="#100000" onmousedown="changeColour('#100000')">
+                <input type="button" value="#200000" onmousedown="changeColour('#200000')">
+            </div>
+
+            <input type="file" id="palatte">
+        </div>
+        <div id="center">
+            <canvas id="pixelart"></canvas>
+
+            <div id="settings">
+                <input type="file" id="spritestack">
+                size:<input type="number" name="size" id="size" min="1" max="256" value="16">
+                height:<input type="number" name="height" id="height" min="1" max="256" value="16">
+            </div>
+        </div>
+        <div id="right">
+            <canvas id="spritestack"></canvas>
+            <input type="range" name="rotation" id="rotation" min="0" max="360">
+            <input type="button" value="export">
+        </div>
+    </div>
+    <script>
+        class spritestack {
+            constructor(name, sideLength) {
+                this.name = name;
+                this.image = new Image();
+                this.image.src = `./img/${this.name}.png`
+                this.sideLength = sideLength;
+                if (sideLength == undefined) {
+                    this.sideLength = Math.min(this.image.width, this.image.height);
+                }
+            }
+
+            draw(ctx, x, y, z, angle, opacity = 1) {
+                if (!this.image) return;
+                if (this.image.width > this.image.height) {
+                    // drawing horizontally
+                    for (let i = 0; i < this.image.width / this.sideLength; i++) {
+                        ctx.save();
+                        ctx.translate(x, (y - z) - i);
+                        ctx.rotate(angle * Math.PI / 180.0);
+                        ctx.globalAlpha = opacity;
+                        ctx.mozImageSmoothingEnabled = false;
+                        ctx.imageSmoothingEnabled = false;
+                        ctx.drawImage(this.image, i * this.sideLength, 0, this.sideLength, this.sideLength, -(this.sideLength / 2), -(this.sideLength / 2), this.sideLength, this.sideLength);
+                        ctx.restore();
+                    }
+                } else {
+                    // drawing vertically
+                    for (let i = 0; i < this.image.height / this.sideLength; i++) {
+                        ctx.save();
+                        ctx.translate(x, (y - z) - i);
+                        ctx.rotate(angle * Math.PI / 180.0);
+                        ctx.globalAlpha = opacity;
+                        ctx.mozImageSmoothingEnabled = false;
+                        ctx.imageSmoothingEnabled = false;
+                        ctx.drawImage(this.image, 0, i * this.sideLength, this.sideLength, this.sideLength, -(this.sideLength / 2), -(this.sideLength / 2), this.sideLength, this.sideLength);
+                        ctx.restore();
+                    }
+                }
+            }
+
+            updateImage(image) {
+                this.image = image;
+            }
+        }
+
+
+    </script>
+</body>
+</html>
