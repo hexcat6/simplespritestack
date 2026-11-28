@@ -8,39 +8,47 @@
     <style>
         body {
             background-color: rgb(27, 27, 27);
-            color: rgb(200, 200, 200)
+            color: rgb(200, 200, 200);
+            font-family: Arial, sans-serif;
+            display: flex;
+            padding: 20px;
+            margin: 0;
+            min-height: 100vh;
+            justify-content: center;
+            align-items: center;
         }
         #menu {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            align-items: center;
+            grid-template-columns: 1fr 2fr 1fr;
+            align-items: normal;
             width: 100%;
-            padding: 10px;
+            /* padding: 10px; */
         }
 
         #left {
-            text-align: left;
-            width: 20%;
+            text-align: center;
         }
 
         #center {
             text-align: center;
-            width: 60%;
         }
 
         #right {
-            text-align: right;
-            width: 20%
+            text-align: center;
+        }
+
+        canvas {
+            border: white 1px solid;
         }
 
         #pixelart {
-            width: 50vw;
-            height: 50vw;
+            width: min(50vw, 50vh);
+            height: min(50vw, 50vh);
         }
 
         #spritestack {
-            width: 128px;
-            height: 128px;
+            width: 20vw;
+            height: 50vh;
         }
     </style>
 </head>
@@ -48,27 +56,29 @@
 <body>
     <div id="menu">
         <div id="left">
-            <div id="colours">
+            <div id="palatte">
                 <input type="button" value="#000000" onmousedown="changeColour('#000000')">
                 <input type="button" value="#100000" onmousedown="changeColour('#100000')">
                 <input type="button" value="#200000" onmousedown="changeColour('#200000')">
             </div>
 
-            <input type="file" id="palatte">
+            <input type="file" accept="image/*" id="palatte">
         </div>
         <div id="center">
             <canvas id="pixelart"></canvas>
 
             <div id="settings">
-                <input type="file" id="spritestack">
+                <input type="file" accept="image/*" id="spritestack">
                 size:<input type="number" name="size" id="size" min="1" max="256" value="16">
                 height:<input type="number" name="height" id="height" min="1" max="256" value="16">
             </div>
         </div>
         <div id="right">
             <canvas id="spritestack"></canvas>
-            <input type="range" name="rotation" id="rotation" min="0" max="360">
-            <input type="button" value="export">
+            <div id="settings">
+                <input type="button" value="export">
+                <input type="range" name="rotation" id="rotation" min="0" max="360">
+            </div>
         </div>
     </div>
     <script>
@@ -117,7 +127,53 @@
             }
         }
 
+        
+        document.getElementById("palatte").addEventListener("change", event => {
+            // get file
+            var files = event.target.files;
+            var file = files[0];
+            
+            // convert to image
+            const image = new Image();
+            const url = URL.createObjectURL(file);
+            console.log(url);
+            image.onload = () => {
+                // Use image, for example: image.naturalWidth and image.naturalHeight
+                URL.revokeObjectURL(url);
+            };
+            image.onerror = () => URL.revokeObjectURL(url);
+            image.src = url;
+            
+            //get palatte
+            var colours = [];
+            const canvas = document.createElement('canvas');
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(image, 0, 0, image.width, image.height);
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            
+            for (let i = 0; i < imgData.data.length; i += 4) {
+                const r = imgData.data[i];
+                const g = imgData.data[i + 1];
+                const b = imgData.data[i + 2];
+                const a = imgData.data[i + 3];
 
+                if (colours.findIndex({r: r, g: g, b: b, a: a}) !== -1) {
+                    colours.push({r: r, g: g, b: b, a: a});
+                }
+            }
+            
+            canvas.remove();
+
+            const colours = document.getElementById("palatte");
+
+            colours.innerHTML = "";
+            palatte.forEach(element => {
+                
+            });
+            colours.appendChild
+        });
     </script>
 </body>
 </html>
