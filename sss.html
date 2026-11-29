@@ -6,6 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>simple spritestack editor</title>
     <style>
+        html, body {margin: 0; height: 100%; overflow: hidden}
+
         body {
             background-color: rgb(27, 27, 27);
             color: rgb(200, 200, 200);
@@ -17,20 +19,17 @@
             justify-content: center;
             align-items: center;
         }
+
         #menu {
             display: grid;
-            grid-template-columns: 1fr 2fr 1fr;
+            grid-template-columns: auto 2fr 1fr;
             align-items: normal;
             width: 100%;
-            /* padding: 10px; */
         }
 
         #left {
             text-align: center;
-        }
-
-        #center {
-            text-align: center;
+            width: min-content;
         }
 
         #right {
@@ -39,44 +38,82 @@
 
         canvas {
             border: white 1px solid;
+            width: min(100%, 512px);
+            aspect-ratio: 1;
+            image-rendering: pixelated;
+            cursor: crosshair;
+            touch-action: none;
         }
 
         #pixelart {
-            width: min(50vw, 50vh);
-            height: min(50vw, 50vh);
+            width: min(80vw, 80vh);
+            height: min(80vw, 80vh);
         }
 
         #spritestack {
             width: 20vw;
-            height: 50vh;
+            height: 80vh;
         }
+
+        .colour {
+            border: none;
+            box-shadow: inset 0 0 0 1px white;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            max-width: 200px;
+            aspect-ratio: 1 / 1;
+        }
+
+        .colour:hover {
+            box-shadow: inset 0 0 0 5px white;
+        }
+
+        #palatte {
+            padding: 0;
+            display: grid;
+            grid-template-columns: auto auto auto;
+        }
+
+        #newpalatte {
+            width: 90px;
+        }
+
+        
     </style>
 </head>
 
 <body>
     <div id="menu">
         <div id="left">
-            <div id="palatte">
-                <input type="button" value="#000000" onmousedown="changeColour('#000000')">
-                <input type="button" value="#100000" onmousedown="changeColour('#100000')">
-                <input type="button" value="#200000" onmousedown="changeColour('#200000')">
-            </div>
-
-            <input type="file" accept="image/*" id="palatte">
+            <div id="palatte"></div>
+            <input type="file" accept="image/*" id="newpalatte">
         </div>
         <div id="center">
-            <canvas id="pixelart"></canvas>
+            <canvas id="pixelart" width="512" height="512"></canvas>
 
             <div id="settings">
-                <input type="file" accept="image/*" id="spritestack">
-                size:<input type="number" name="size" id="size" min="1" max="256" value="16">
-                height:<input type="number" name="height" id="height" min="1" max="256" value="16">
+                <input type="file" accept="image/*" id="saved">
+                <table>
+                    <tr>
+                        <td>size (x y):</td>
+                        <td><input type="number" name="size" id="size" min="1" max="256" value="16"></td>
+                    </tr>
+                    <tr>
+                        <td>height (z):</td>
+                        <td><input type="number" name="height" id="height" min="1" max="256" value="16"></td>
+                    </tr>
+                    <tr>
+                        <td>layer:</td>
+                        <td><input type="number" name="layer" id="layer" min="1" max="256" value="1"></td>
+                    </tr>
+                </table>
             </div>
         </div>
         <div id="right">
             <canvas id="spritestack"></canvas>
             <div id="settings">
-                <input type="button" value="export">
+                <input type="button" value="export" id="export">
                 <input type="range" name="rotation" id="rotation" min="0" max="360">
             </div>
         </div>
@@ -128,7 +165,7 @@
         }
 
         
-        document.getElementById("palatte").addEventListener("change", event => {
+        document.getElementById("newpalatte").addEventListener("change", event => {
             // get file
             var files = event.target.files;
             var file = files[0];
@@ -136,44 +173,195 @@
             // convert to image
             const image = new Image();
             const url = URL.createObjectURL(file);
-            console.log(url);
             image.onload = () => {
                 // Use image, for example: image.naturalWidth and image.naturalHeight
                 URL.revokeObjectURL(url);
+                console.log(image.width, image.height)
+                
+                //get palatte
+                var colours = [];
+                const canvas = document.createElement('canvas');
+                canvas.width = image.width;
+                canvas.height = image.height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(image, 0, 0, image.width, image.height);
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                // this technique has a problem with firefox browsers with anti-fingerprinting 
+                for (let i = 0; i < imgData.data.length; i += 4) {
+                    const r = imgData.data[i];
+                    const g = imgData.data[i + 1];
+                    const b = imgData.data[i + 2];
+                    const a = imgData.data[i + 3];
+
+                    if (colours.findIndex((col) => {return col.r == r && col.g == g && col.b == b && col.a == a}) == -1) {
+                        colours.push({r: r, g: g, b: b, a: a});
+                    }
+                }
+                
+                canvas.remove();
+    
+                const palatte = document.getElementById("palatte");    
+                palatte.innerHTML = "";
+                colours.forEach(colour => {
+                    var rgba = `rgba(${colour.r}, ${colour.g}, ${colour.b}, ${colour.a})`;
+                    palatte.innerHTML += `<input class="colour" type="button" style="background-color: ${rgba};" onmousedown="changeColour('${rgba}')">`;
+                });
             };
             image.onerror = () => URL.revokeObjectURL(url);
             image.src = url;
-            
-            //get palatte
-            var colours = [];
-            const canvas = document.createElement('canvas');
-            canvas.width = image.width;
-            canvas.height = image.height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(image, 0, 0, image.width, image.height);
-            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            
-            for (let i = 0; i < imgData.data.length; i += 4) {
-                const r = imgData.data[i];
-                const g = imgData.data[i + 1];
-                const b = imgData.data[i + 2];
-                const a = imgData.data[i + 3];
+        });
+        // constants
+        const pixelart_canvas = document.getElementById("pixelart");
+        const spritestack_canvas = document.getElementById("spritestack");
 
-                if (colours.findIndex({r: r, g: g, b: b, a: a}) !== -1) {
-                    colours.push({r: r, g: g, b: b, a: a});
+        var size = Number(document.getElementById("size").value);
+        var height = Number(document.getElementById("height").value);
+        var layer = Number(document.getElementById("layer").value)-1;
+        var pickedColour = "#FFF";
+        var pixels = [];
+        var painting = false;
+        var showGrid = true;
+        var tool = "draw";
+
+
+
+        function getPixel(event) {
+            const rect = pixelart_canvas.getBoundingClientRect();
+
+            const x = Math.floor((event.clientX - rect.left) / rect.width * size);
+            const y = Math.floor((event.clientY - rect.top) / rect.height * size);
+
+            return {
+                x: Math.max(0, Math.min(size - 1, x)),
+                y: Math.max(0, Math.min(size - 1, y))
+            };
+        }
+
+        function drawPixel(event) {
+            const { x, y } = getPixel(event);
+
+            if (tool === "draw") {
+                pixels[y][x] = colorPicker.value;
+            } else if (tool === "erase") {
+                pixels[y][x] = "#ffffff";
+            } else if (tool === "fill") {
+                floodFill(x, y);
+            }
+
+            render();
+        }
+
+        document.getElementById("size").addEventListener("change", event => {
+            size = Number(event.target.value);
+        });
+        document.getElementById("height").addEventListener("change", event => {
+            height = Number(event.target.value);
+        });
+        document.getElementById("layer").addEventListener("change", event => {
+            layer = Number(event.target.value)-1;
+        });
+
+
+        document.getElementById("export").onclick = () => {
+            const output = document.createElement("canvas");
+            output.width = size;
+            output.height = size*height;
+
+            const outputCtx = output.getContext("2d");
+
+            for (let y = 0; y < size*height; y++) {
+                for (let x = 0; x < size; x++) {
+                    outputCtx.fillStyle = pixels[y][x];
+                    outputCtx.fillRect(x, y, 1, 1);
                 }
             }
-            
-            canvas.remove();
 
-            const colours = document.getElementById("palatte");
+            const link = document.createElement("a");
+            link.download = "spritestack.png";
+            link.href = output.toDataURL("image/png");
+            link.click();
 
-            colours.innerHTML = "";
-            palatte.forEach(element => {
-                
-            });
-            colours.appendChild
+            output.remove();
+            link.remove();
+        };
+
+        function createCanvas() {
+            pixels = Array.from(
+                { length: size*height },
+                () => Array(size).fill("#00000000")
+            );
+
+            render();
+        }
+
+        function render() {
+            const ctx = pixelart_canvas.getContext("2d");
+            const pixelSize = pixelart_canvas.width / size;
+            ctx.clearRect(0, 0, pixelart_canvas.width, pixelart_canvas.height);
+
+            for (let y = size*layer; y < (size*layer)+size; y++) {
+                for (let x = 0; x < size; x++) {
+                    ctx.fillStyle = pixels[y][x];
+                    
+                    ctx.fillRect(
+                        x * pixelSize,
+                        y * pixelSize,
+                        pixelSize,
+                        pixelSize
+                    );
+
+                    // console.log(x, y, pixelSize);
+                    if (showGrid) {
+                        ctx.strokeStyle = "#cccccc";
+                        ctx.lineWidth = 0.5;
+                        ctx.strokeRect(
+                            x * pixelSize,
+                            y * pixelSize,
+                            pixelSize,
+                            pixelSize
+                        );
+                    }
+                }
+            }
+        }
+
+        function drawPixel(event) {
+            const { x, y } = getPixel(event);
+
+            if (tool === "draw") {
+                pixels[y][x] = pickedColour;
+            } else if (tool === "erase") {
+                pixels[y][x] = "#ffffff";
+            } else if (tool === "fill") {
+                floodFill(x, y);
+            }
+            render();
+        }
+
+        pixelart_canvas.addEventListener("pointerdown", event => {
+            painting = true;
+            pixelart_canvas.setPointerCapture(event.pointerId);
+            drawPixel(event);
         });
+
+        pixelart_canvas.addEventListener("pointermove", event => {
+            if (!painting || tool === "fill") return;
+            drawPixel(event);
+        });
+
+        pixelart_canvas.addEventListener("pointerup", () => {
+            painting = false;
+        });
+
+        pixelart_canvas.addEventListener("pointercancel", () => {
+            painting = false;
+        });
+
+
+        function changeColour(colour) {
+            pickedColour = colour;
+        }
+        createCanvas();
     </script>
 </body>
 </html>
