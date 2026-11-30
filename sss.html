@@ -381,7 +381,7 @@
 
             const outputCtx = output.getContext("2d");
 
-            for (let y = 0; y < (size*height)-1; y++) {
+            for (let y = 0; y < size*height; y++) {
                 for (let x = 0; x < size; x++) {
                     outputCtx.fillStyle = pixels[y][x];
                     outputCtx.fillRect(x, y, 1, 1);
@@ -483,3 +483,16 @@
     </script>
 </body>
 </html>
+
+<!-- 
+todo:
+- implyment tools
+    - draw
+    - erase
+    - fill
+    - select/move
+    - shape drawer (hexagon, square, circle)
+- resize spritestack canvas to accommodate different sizes
+- clean the code and ui
+- mark center pixel
+-->
