@@ -123,6 +123,7 @@
         </div>
     </div>
     <script>
+        // classes
         class spritestack {
             constructor(image, sideLength) {
                 this.image = image;
@@ -166,7 +167,52 @@
             }
         }
 
-        
+        class timeline {
+            constructor(size) {
+                this.history = [];
+                this.time = 0;
+                this.size = size;
+            }
+
+            save(state) {
+                this.history.push(state);
+                this.time++;
+                if (this.history.length > this.size) {
+                    this.history.shift();
+                    this.time--;
+                }
+            }
+
+            getState() {
+                return this.history[this.time];
+            }
+
+            undo() {
+                if (this.time > 0) this.time--;
+                return this.getState();
+            }
+
+            redo() {
+                if (this.time < Math.min(this.size, this.history.length-1)) this.time++;
+                return this.getState();
+            }
+        }
+        // constants
+        const pixelart_canvas = document.getElementById("pixelart");
+        const spritestack_canvas = document.getElementById("spritestack");
+        const sprite = new spritestack(new Image(), 0);
+        const state = new timeline(10);
+        // variables
+        var size = Number(document.getElementById("size").value);
+        var height = Number(document.getElementById("height").value);
+        var layer = Number(document.getElementById("layer").value)-1;
+        var rotation = Number(document.getElementById("rotation").value)
+        var pickedColour = "#FFF";
+        var pixels = [];
+        var painting = false;
+        var showGrid = true;
+        var rotate = false;
+        //events
         document.getElementById("newpalatte").addEventListener("change", event => {
             // get file
             var files = event.target.files;
@@ -212,71 +258,44 @@
             image.src = url;
         });
         
-        // constants
-        const pixelart_canvas = document.getElementById("pixelart");
-        const spritestack_canvas = document.getElementById("spritestack");
-        const sprite = new spritestack(new Image(), 0);
-
-        var size = Number(document.getElementById("size").value);
-        var height = Number(document.getElementById("height").value);
-        var layer = Number(document.getElementById("layer").value)-1;
-        var rotation = Number(document.getElementById("rotation").value)
-        var pickedColour = "#FFF";
-        var pixels = [];
-        var painting = false;
-        var showGrid = true;
-        var rotate = false;
-
-
-
-        function getPixel(event) {
-            const rect = pixelart_canvas.getBoundingClientRect();
-
-            const x = Math.floor((event.clientX - rect.left) / rect.width * size);
-            const y = Math.floor((event.clientY - rect.top) / rect.height * size);
-
-            return {
-                x: Math.max(0, Math.min(size - 1, x)),
-                y: Math.max(0, Math.min(size - 1, y))
-            };
-        }
-
         document.getElementById("size").addEventListener("change", event => {
             size = Number(event.target.value);
             pixels = resize2D(pixels, size*height, size, "#00000000");
             render();
+            state.save({size: size, height: height, pixels: structuredClone(pixels)});
         });
+        
         document.getElementById("height").addEventListener("change", event => {
             height = Number(event.target.value);
             pixels = resize2D(pixels, size*height, size, "#00000000");
             document.getElementById("layer").max = height;
+            if (height <= layer) {
+                layer = height-1;
+                document.getElementById("layer").value = height;
+            }
             render();
+            state.save({size: size, height: height, pixels: structuredClone(pixels)});
         });
+        
         document.getElementById("layer").addEventListener("change", event => {
             layer = Number(event.target.value)-1;
             render();
         });
+        
         document.getElementById("grid").addEventListener("change", event => {
             showGrid = Boolean(event.target.checked);
             render();
         });
+        
         document.getElementById("rotation").addEventListener("change", event => {
             rotation = Number(event.target.value);
             render();
         });
+        
         document.getElementById("rotate").addEventListener("change", event => {
             rotate = Boolean(event.target.checked);
             spritestack_rotate();
         });
-
-        function spritestack_rotate() {
-            if (rotate) {
-                rotation = (rotation+1)%360;
-                document.getElementById("rotation").value = rotation;
-                render();
-                window.requestAnimationFrame(spritestack_rotate);
-            }
-        }
 
         document.getElementById("export").onclick = () => {
             const output = document.createElement("canvas");
@@ -301,6 +320,128 @@
             output.remove();
             link.remove();
         };
+        
+        pixelart_canvas.addEventListener("pointerdown", event => {
+            painting = true;
+            pixelart_canvas.setPointerCapture(event.pointerId);
+            drawPixel(event);
+        });
+
+        pixelart_canvas.addEventListener("pointermove", event => {
+            if (!painting) return;
+            drawPixel(event);
+        });
+        
+        pixelart_canvas.addEventListener("pointerup", () => {
+            painting = false;
+            state.save({size: size, height: height, pixels: structuredClone(pixels)});
+        });
+
+        pixelart_canvas.addEventListener("pointercancel", () => {
+            painting = false;
+        });
+
+        pixelart_canvas.addEventListener('contextmenu', event => {
+            event.preventDefault();
+        });
+        
+        document.getElementById("saved").addEventListener("change", event => {
+            // get file
+            var files = event.target.files;
+            var file = files[0];
+            
+            // convert to image
+            const image = new Image();
+            const url = URL.createObjectURL(file);
+            image.onload = () => {
+                // Use image, for example: image.naturalWidth and image.naturalHeight
+                URL.revokeObjectURL(url);
+                
+
+                document.getElementById('size').value = image.width;
+                document.getElementById('height').value = image.height/image.width;
+                document.getElementById('layer').max = image.height/image.width;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = image.width;
+                canvas.height = image.height;
+                size = image.width;
+                height = image.height/image.width;
+                createCanvas()
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(image, 0, 0, image.width, image.height);
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                // this technique has a problem with firefox browsers with anti-fingerprinting 
+                for (let i = 0; i < imgData.data.length; i += 4) {
+                    const r = imgData.data[i];
+                    const g = imgData.data[i + 1];
+                    const b = imgData.data[i + 2];
+                    const a = imgData.data[i + 3];
+                    pixels[Math.floor((i/4)/size)][(i/4)%size] = `rgba(${r}, ${g}, ${b}, ${a})`;
+                }
+                
+                canvas.remove();
+                render();
+            };
+            image.onerror = () => URL.revokeObjectURL(url);
+            image.src = url;
+        });
+
+        document.addEventListener("keydown", (event) => {
+            const isMac = navigator.platform.toUpperCase().includes("MAC");
+            const modifierPressed = isMac ? event.metaKey : event.ctrlKey;
+            const key = event.key.toLowerCase();
+
+            if (!modifierPressed || key !== "z") {
+                if (modifierPressed && key === "y") {
+                    event.preventDefault();
+                    var previousState = state.redo();
+                    size = previousState.size;
+                    height = previousState.height;
+                    pixels = previousState.pixels;
+                    document.getElementById("size").value = size;
+                    document.getElementById("height").value = height;
+                    render();
+                }
+                return;
+            }
+
+            event.preventDefault();
+            var previousState;
+            if (event.shiftKey) {
+                previousState = state.redo();
+            } else {
+                previousState = state.undo();
+            }
+            console.log(previousState, state.time);
+            size = previousState.size;
+            height = previousState.height;
+            pixels = previousState.pixels;
+            document.getElementById("size").value = size;
+            document.getElementById("height").value = height;
+            render();
+        });
+        // functions
+        function getPixel(event) {
+            const rect = pixelart_canvas.getBoundingClientRect();
+
+            const x = Math.floor((event.clientX - rect.left) / rect.width * size);
+            const y = Math.floor((event.clientY - rect.top) / rect.height * size);
+
+            return {
+                x: Math.max(0, Math.min(size - 1, x)),
+                y: Math.max(0, Math.min(size - 1, y))
+            };
+        }
+        
+        function spritestack_rotate() {
+            if (rotate) {
+                rotation = (rotation+1)%360;
+                document.getElementById("rotation").value = rotation;
+                render();
+                window.requestAnimationFrame(spritestack_rotate);
+            }
+        }
 
         function createCanvas() {
             pixels = Array.from(
@@ -408,7 +549,6 @@
 
         }
 
-        
         function drawPixel(event) {
             const { x, y } = getPixel(event);
 
@@ -425,76 +565,6 @@
             }
             render();
         }
-
-        pixelart_canvas.addEventListener("pointerdown", event => {
-            painting = true;
-            pixelart_canvas.setPointerCapture(event.pointerId);
-            drawPixel(event);
-        });
-
-        pixelart_canvas.addEventListener("pointermove", event => {
-            if (!painting) return;
-            drawPixel(event);
-        });
-
-        pixelart_canvas.addEventListener("pointerup", () => {
-            painting = false;
-        });
-
-        pixelart_canvas.addEventListener("pointercancel", () => {
-            painting = false;
-        });
-
-        pixelart_canvas.addEventListener('contextmenu', event => {
-            event.preventDefault();
-        });
-        
-        function changeColour(colour) {
-            pickedColour = colour;
-        }
-        createCanvas();
-
-        document.getElementById("saved").addEventListener("change", event => {
-            // get file
-            var files = event.target.files;
-            var file = files[0];
-            
-            // convert to image
-            const image = new Image();
-            const url = URL.createObjectURL(file);
-            image.onload = () => {
-                // Use image, for example: image.naturalWidth and image.naturalHeight
-                URL.revokeObjectURL(url);
-                
-
-                document.getElementById('size').value = image.width;
-                document.getElementById('height').value = image.height/image.width;
-                document.getElementById('layer').max = image.height/image.width;
-
-                const canvas = document.createElement('canvas');
-                canvas.width = image.width;
-                canvas.height = image.height;
-                size = image.width;
-                height = image.height/image.width;
-                createCanvas()
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(image, 0, 0, image.width, image.height);
-                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                // this technique has a problem with firefox browsers with anti-fingerprinting 
-                for (let i = 0; i < imgData.data.length; i += 4) {
-                    const r = imgData.data[i];
-                    const g = imgData.data[i + 1];
-                    const b = imgData.data[i + 2];
-                    const a = imgData.data[i + 3];
-                    pixels[Math.floor((i/4)/size)][(i/4)%size] = `rgba(${r}, ${g}, ${b}, ${a})`;
-                }
-                
-                canvas.remove();
-                render();
-            };
-            image.onerror = () => URL.revokeObjectURL(url);
-            image.src = url;
-        });
 
         function floodFill(startX, startY) {
             const targetColor = pixels[startY][startX];
@@ -523,6 +593,14 @@
                 );
             }
         }
+
+        function changeColour(colour) {
+            pickedColour = colour;
+        }
+        // execute
+        createCanvas();
+        state.save({size: size, height: height, pixels: structuredClone(pixels)});
+        
     </script>
 </body>
 </html>
@@ -533,5 +611,4 @@ todo:
     - select/move
     - shape drawer (hexagon, square, circle)
 - resize spritestack canvas to accommodate different sizes
-- clean the code and ui
 -->
