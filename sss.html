@@ -225,7 +225,6 @@
         var pixels = [];
         var painting = false;
         var showGrid = true;
-        var tool = "draw";
         var rotate = false;
 
 
@@ -240,20 +239,6 @@
                 x: Math.max(0, Math.min(size - 1, x)),
                 y: Math.max(0, Math.min(size - 1, y))
             };
-        }
-
-        function drawPixel(event) {
-            const { x, y } = getPixel(event);
-
-            if (tool === "draw") {
-                pixels[y][x] = colorPicker.value;
-            } else if (tool === "erase") {
-                pixels[y][x] = "#ffffff";
-            } else if (tool === "fill") {
-                floodFill(x, y);
-            }
-
-            render();
         }
 
         document.getElementById("size").addEventListener("change", event => {
@@ -423,15 +408,20 @@
 
         }
 
+        
         function drawPixel(event) {
             const { x, y } = getPixel(event);
 
-            if (tool === "draw") {
-                pixels[y+(size*layer)][x] = pickedColour;
-            } else if (tool === "erase") {
-                pixels[y][x] = "#ffffff";
-            } else if (tool === "fill") {
-                floodFill(x, y);
+            switch (event.buttons) {
+                case 1:
+                    pixels[y+(size*layer)][x] = pickedColour;
+                    break;            
+                case 4:
+                    floodFill(x, y);
+                    break;            
+                case 2:
+                    pixels[y+(size*layer)][x] = "#00000000";
+                    break;
             }
             render();
         }
@@ -443,7 +433,7 @@
         });
 
         pixelart_canvas.addEventListener("pointermove", event => {
-            if (!painting || tool === "fill") return;
+            if (!painting) return;
             drawPixel(event);
         });
 
@@ -455,6 +445,10 @@
             painting = false;
         });
 
+        pixelart_canvas.addEventListener('contextmenu', event => {
+            event.preventDefault();
+        });
+        
         function changeColour(colour) {
             pickedColour = colour;
         }
@@ -501,6 +495,34 @@
             image.onerror = () => URL.revokeObjectURL(url);
             image.src = url;
         });
+
+        function floodFill(startX, startY) {
+            const targetColor = pixels[startY][startX];
+            const replacement = pickedColour;
+
+            if (targetColor === replacement) return;
+
+            const stack = [[startX, startY]];
+
+            while (stack.length) {
+                const [x, y] = stack.pop();
+
+                if (
+                    x < 0 || x >= size ||
+                    y < (layer*size) || y >= (layer*size)+size ||
+                    pixels[y][x] !== targetColor
+                ) continue;
+
+                pixels[y][x] = replacement;
+
+                stack.push(
+                    [x + 1, y],
+                    [x - 1, y],
+                    [x, y + 1],
+                    [x, y - 1]
+                );
+            }
+        }
     </script>
 </body>
 </html>
@@ -508,9 +530,6 @@
 <!-- 
 todo:
 - implyment tools
-    - draw
-    - erase
-    - fill
     - select/move
     - shape drawer (hexagon, square, circle)
 - resize spritestack canvas to accommodate different sizes
