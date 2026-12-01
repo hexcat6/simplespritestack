@@ -189,7 +189,7 @@
                 const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                 // this technique has a problem with firefox browsers with anti-fingerprinting 
                 for (let i = 0; i < imgData.data.length; i += 4) {
-                    const r = imgData.data[i];
+                    const r = imgData.data[i    ];
                     const g = imgData.data[i + 1];
                     const b = imgData.data[i + 2];
                     const a = imgData.data[i + 3];
@@ -373,6 +373,27 @@
                     }
                 }
             }
+
+            if (showGrid) {
+                pixelart_ctx.strokeStyle = "#FF0000";
+                pixelart_ctx.lineWidth = 0.5;
+                if (size % 2 == 0) {
+                    pixelart_ctx.strokeRect(
+                        Math.floor((size/2)-1) * pixelSize,
+                        Math.floor((size/2)-1) * pixelSize,
+                        pixelSize*2,
+                        pixelSize*2
+                    );
+                } else {
+                    pixelart_ctx.strokeRect(
+                        Math.floor(size/2) * pixelSize,
+                        Math.floor(size/2) * pixelSize,
+                        pixelSize,
+                        pixelSize
+                    );
+                }
+            }
+
             // render spritestack
 
             const output = document.createElement("canvas");
@@ -494,5 +515,4 @@ todo:
     - shape drawer (hexagon, square, circle)
 - resize spritestack canvas to accommodate different sizes
 - clean the code and ui
-- mark center pixel
 -->
