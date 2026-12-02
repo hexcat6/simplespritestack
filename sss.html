@@ -261,6 +261,8 @@
         document.getElementById("size").addEventListener("change", event => {
             size = Number(event.target.value);
             pixels = resize2D(pixels, size*height, size, "#00000000");
+            document.getElementById("spritestack").width = Math.floor((size+height)*1.5);
+            document.getElementById("spritestack").height = Math.floor((size+height)*1.5);
             render();
             state.save({size: size, height: height, pixels: structuredClone(pixels)});
         });
@@ -273,6 +275,8 @@
                 layer = height-1;
                 document.getElementById("layer").value = height;
             }
+            document.getElementById("spritestack").width = Math.floor((size+height)*1.5);
+            document.getElementById("spritestack").height = Math.floor((size+height)*1.5);
             render();
             state.save({size: size, height: height, pixels: structuredClone(pixels)});
         });
@@ -381,6 +385,8 @@
                 }
                 
                 canvas.remove();
+                document.getElementById("spritestack").width = Math.floor((size+height)*1.5);// 1.5 is eqivalant to sqrt(1^2+1^2)
+                document.getElementById("spritestack").height = Math.floor((size+height)*1.5);
                 render();
             };
             image.onerror = () => URL.revokeObjectURL(url);
@@ -610,5 +616,6 @@ todo:
 - implyment tools
     - select/move
     - shape drawer (hexagon, square, circle)
-- resize spritestack canvas to accommodate different sizes
+    - line
+    - colour picker
 -->
